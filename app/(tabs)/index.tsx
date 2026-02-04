@@ -1,98 +1,210 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { useThemeColors } from '@/hooks/use-theme-color';
+import { useFitness } from '@/lib/fitness-context';
+import { WeeklyCalendar } from '@/components/weekly-calendar';
+import { StatsCard } from '@/components/stats-card';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const colors = useThemeColors();
+  const router = useRouter();
+  const { workouts, getWorkoutsForWeek } = useFitness();
+  const [selectedDate, setSelectedDate] = useState(new Date());
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const today = new Date();
+  const monday = new Date(today);
+  const dayOfWeek = today.getDay();
+  monday.setDate(today.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+
+  const weeklyWorkouts = getWorkoutsForWeek(monday);
+
+  const workoutDays = Object.entries(workouts).reduce(
+    (acc, [date, exercises]) => ({
+      ...acc,
+      [date]: exercises.length > 0,
+    }),
+    {} as Record<string, boolean>
+  );
+
+  const greeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  const todayStr = today.toISOString().split('T')[0];
+  const todayExercises = workouts[todayStr] || [];
+
+  return (
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <View style={[styles.iconCircle, { backgroundColor: colors.primary }]}>
+              <Ionicons name="barbell" size={20} color={colors.primaryForeground} />
+            </View>
+            <View>
+              <Text style={[styles.greeting, { color: colors.mutedForeground }]}>{greeting()}</Text>
+              <Text style={[styles.title, { color: colors.text }]}>FitTrack</Text>
+            </View>
+          </View>
+        </View>
+
+        <WeeklyCalendar
+          currentDate={today}
+          workoutDays={workoutDays}
+          selectedDate={selectedDate}
+          onDaySelect={setSelectedDate}
+        />
+
+        <StatsCard weeklyWorkouts={weeklyWorkouts} />
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>
+            Today's Progress
+          </Text>
+          {todayExercises.length > 0 ? (
+            <View
+              style={[
+                styles.progressCard,
+                { backgroundColor: colors.success + '15', borderColor: colors.success + '30' },
+              ]}
+            >
+              <View style={[styles.progressIcon, { backgroundColor: colors.success }]}>
+                <Text style={styles.checkmark}>✓</Text>
+              </View>
+              <View>
+                <Text style={[styles.progressTitle, { color: colors.text }]}>Workout Complete!</Text>
+                <Text style={[styles.progressSubtitle, { color: colors.mutedForeground }]}>
+                  {todayExercises.length} exercises logged
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <View style={[styles.progressCard, { backgroundColor: colors.muted }]}>
+              <View style={[styles.progressIcon, { backgroundColor: colors.mutedForeground + '30' }]}>
+                <Ionicons name="barbell" size={24} color={colors.mutedForeground} />
+              </View>
+              <View>
+                <Text style={[styles.progressTitle, { color: colors.text }]}>No workout yet</Text>
+                <Text style={[styles.progressSubtitle, { color: colors.mutedForeground }]}>
+                  Start logging your exercises
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
+
+        <TouchableOpacity
+          onPress={() => router.push('/log')}
+          style={[styles.logButton, { backgroundColor: colors.primary }]}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="add" size={22} color={colors.primaryForeground} />
+          <Text style={[styles.logButtonText, { color: colors.primaryForeground }]}>
+            Log Today's Workout
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  safeArea: {
+    flex: 1,
   },
-  stepContainer: {
-    gap: 8,
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 16,
+    gap: 16,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  iconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  greeting: {
+    fontSize: 13,
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  section: {
+    gap: 12,
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  progressCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  progressIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkmark: {
+    fontSize: 20,
+    color: '#fff',
+  },
+  progressTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  progressSubtitle: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  logButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 56,
+    borderRadius: 16,
+    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  logButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
